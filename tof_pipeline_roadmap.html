@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToF-CAD Verification Pipeline — Project Roadmap</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent1: #4f8ef7;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --accent5: #ef4444;
+    --accent6: #ec4899;
+    --text: #e8eaf0;
+    --muted: #8b90a8;
+    --pass: #10b981;
+    --warn: #f59e0b;
+    --fail: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 32px 28px 60px;
+    min-width: 780px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 4px; color: #fff; }
+  .subtitle { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .repo-link { text-align: center; margin-bottom: 28px; }
+  .repo-link a {
+    color: var(--accent1); font-size: 12px; text-decoration: none;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 4px 12px; border-radius: 20px;
+  }
+  .repo-link a:hover { border-color: var(--accent1); }
+
+  /* ── TAB NAV ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .tab {
+    padding: 7px 18px; border-radius: 6px 6px 0 0; cursor: pointer;
+    font-size: 12px; font-weight: 600; border: 1px solid transparent;
+    border-bottom: none; background: transparent; color: var(--muted);
+    transition: all .15s;
+  }
+  .tab.active { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* ── VIEWS ── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── PIPELINE FLOW ── */
+  .pipeline { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 8px; }
+  .stage {
+    flex: 1; min-width: 118px; max-width: 165px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 10px 12px;
+    cursor: pointer; transition: all .2s; position: relative;
+  }
+  .stage:hover { border-color: var(--accent1); transform: translateY(-2px); }
+  .stage.selected { border-color: var(--accent1); background: var(--surface2); }
+  .arrow { display: flex; align-items: center; padding: 0 5px; color: var(--muted); font-size: 18px; flex-shrink: 0; }
+  .stage-num { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; }
+  .stage-icon { font-size: 24px; margin-bottom: 6px; }
+  .stage-title { font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+  .stage-file { font-size: 10px; color: var(--accent1); font-family: monospace; }
+  .stage-badge { position: absolute; top: 8px; right: 8px; font-size: 9px; padding: 2px 5px; border-radius: 3px; font-weight: 700; }
+  .badge-new { background: #1e3a2e; color: var(--pass); }
+  .badge-key { background: #1e2a4a; color: var(--accent1); }
+
+  /* ── DETAIL PANEL ── */
+  .detail-panel {
+    margin-top: 20px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 22px; min-height: 230px;
+  }
+  .detail-panel h2 { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+  .detail-panel .dp-sub { color: var(--muted); font-size: 11px; margin-bottom: 16px; }
+  .dp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dp-box { background: var(--surface2); border-radius: 8px; padding: 13px; }
+  .dp-box h3 { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 9px; }
+  .dp-list { list-style: none; }
+  .dp-list li { font-size: 12px; color: var(--text); padding: 3px 0; display: flex; align-items: flex-start; gap: 7px; }
+  .dp-list li::before { content: "›"; color: var(--accent1); flex-shrink: 0; }
+  .code-tag {
+    display: inline-block; background: #161a28; border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 7px; font-family: monospace; font-size: 11px; color: var(--accent1);
+  }
+  .std-tag {
+    display: inline-block; background: #1e1a2e; border: 1px solid #3d2a6e;
+    border-radius: 4px; padding: 2px 8px; font-size: 10px; font-weight: 600;
+    color: #a78bfa; margin: 2px 2px 2px 0;
+  }
+
+  /* ── DATA FLOW VIEW ── */
+  .flow-container { display: flex; flex-direction: column; gap: 2px; }
+  .flow-row { display: flex; align-items: center; }
+  .flow-box {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 11px 15px; display: flex; align-items: center; gap: 12px;
+  }
+  .flow-icon { font-size: 20px; flex-shrink: 0; width: 28px; text-align: center; }
+  .flow-label { font-size: 12px; font-weight: 600; color: #fff; }
+  .flow-detail { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .flow-type {
+    margin-left: auto; font-size: 10px; font-family: monospace;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 2px 8px; color: var(--accent3); white-space: nowrap;
+  }
+  .flow-connector { display: flex; justify-content: center; padding: 4px 0; }
+  .flow-arrow-label {
+    font-size: 10px; color: var(--muted); font-family: monospace;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 3px; padding: 1px 7px;
+  }
+
+  /* ── TECH STACK VIEW ── */
+  .tech-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+  .tech-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; }
+  .tech-card h3 { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 11px; }
+  .tech-item { display: flex; align-items: center; gap: 9px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .tech-item:last-child { border-bottom: none; }
+  .tech-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+  .tech-name { font-size: 12px; font-weight: 600; color: #fff; }
+  .tech-role { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  /* ── STANDARDS VIEW ── */
+  .std-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+  .std-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; }
+  .std-card h3 { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+  .std-card .std-scope { font-size: 10px; color: var(--muted); margin-bottom: 11px; }
+  .std-rule { display: flex; align-items: center; gap: 9px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .std-rule:last-child { border-bottom: none; }
+  .std-rule-id { font-family: monospace; color: var(--accent1); width: 62px; flex-shrink: 0; }
+  .std-rule-desc { color: var(--text); flex: 1; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot-pass { background: var(--pass); }
+  .dot-warn { background: var(--warn); }
+  .dot-llm  { background: var(--accent2); }
+
+  /* ── GIT LOG VIEW ── */
+  .git-log { display: flex; flex-direction: column; gap: 0; }
+  .git-commit { display: flex; gap: 13px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .git-commit:last-child { border-bottom: none; }
+  .git-sha { font-family: monospace; font-size: 11px; color: var(--accent1); width: 58px; flex-shrink: 0; padding-top: 2px; }
+  .git-msg { flex: 1; }
+  .git-tag { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .tag-feat  { background: #1a2e1a; color: var(--pass); }
+  .tag-test  { background: #1e2040; color: var(--accent1); }
+  .tag-docs  { background: #2a1e10; color: var(--accent4); }
+  .tag-chore { background: #1e1e1e; color: var(--muted); }
+  .git-desc  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .git-files { font-size: 10px; color: #5b6180; margin-top: 2px; font-family: monospace; }
+
+  /* ── CHALLENGES VIEW ── */
+  .chal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+  .chal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; }
+  .chal-num { font-size: 11px; font-weight: 700; color: var(--accent4); margin-bottom: 5px; }
+  .chal-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .chal-body { font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .chal-solution { margin-top: 8px; font-size: 11px; color: var(--accent3); }
+  .chal-solution strong { color: var(--accent3); }
+</style>
+</head>
+<body>
+
+<h1>🔬 ToF-CAD Verification Pipeline</h1>
+<p class="subtitle">Complete project roadmap — 6 milestones, real-world sensors, IEC/ISO standards compliance</p>
+<div class="repo-link">
+  <a href="https://github.com/vedantsuhagiya01-droid/tof-cad-verification" target="_blank">
+    ⭐ github.com/vedantsuhagiya01-droid/tof-cad-verification
+  </a>
+</div>
+
+<div class="tabs">
+  <div class="tab active"   onclick="showTab('pipeline')">Pipeline Stages</div>
+  <div class="tab"          onclick="showTab('dataflow')">Data Flow</div>
+  <div class="tab"          onclick="showTab('tech')">Tech Stack</div>
+  <div class="tab"          onclick="showTab('standards')">Standards</div>
+  <div class="tab"          onclick="showTab('challenges')">Challenges</div>
+  <div class="tab"          onclick="showTab('git')">Git History</div>
+</div>
+
+<!-- ══════════════════════ TAB 1: PIPELINE ══════════════════════ -->
+<div id="tab-pipeline" class="view active">
+  <div class="pipeline">
+    <div class="stage selected" onclick="selectStage(0)">
+      <div class="stage-num">Stage 1</div>
+      <div class="stage-icon">📡</div>
+      <div class="stage-title">Sensor Config</div>
+      <div class="stage-file">sensor/</div>
+      <span class="stage-badge badge-key">CORE</span>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stage" onclick="selectStage(1)">
+      <div class="stage-num">Stage 2</div>
+      <div class="stage-icon">📂</div>
+      <div class="stage-title">CAD Import</div>
+      <div class="stage-file">cad/importer.py</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stage" onclick="selectStage(2)">
+      <div class="stage-num">Stage 3</div>
+      <div class="stage-icon">🔷</div>
+      <div class="stage-title">Simplify</div>
+      <div class="stage-file">cad/simplifier.py</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stage" onclick="selectStage(3)">
+      <div class="stage-num">Stage 4</div>
+      <div class="stage-icon">🗺️</div>
+      <div class="stage-title">Depth Map</div>
+      <div class="stage-file">cad/depth_map.py</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stage" onclick="selectStage(4)">
+      <div class="stage-num">Stage 5</div>
+      <div class="stage-icon">📐</div>
+      <div class="stage-title">Geo Verify</div>
+      <div class="stage-file">verification/geometric.py</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stage" onclick="selectStage(5)">
+      <div class="stage-num">Stage 6</div>
+      <div class="stage-icon">🤖</div>
+      <div class="stage-title">LLM Audit</div>
+      <div class="stage-file">verification/llm_audit.py</div>
+      <span class="stage-badge badge-new">AI</span>
+    </div>
+  </div>
+  <div class="detail-panel" id="detail-panel"></div>
+</div>
+
+<!-- ══════════════════════ TAB 2: DATA FLOW ══════════════════════ -->
+<div id="tab-dataflow" class="view">
+  <div class="flow-container">
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">📡</div><div><div class="flow-label">Sensor Selection (Stage 1)</div><div class="flow-detail">Pick sensor key → validate FPS, range, ROI against hardware spec</div></div><div class="flow-type">ToFSensorSpec</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">K matrix · unambiguous_range · depth_noise</div></div>
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">📂</div><div><div class="flow-label">CAD Import (Stage 2)</div><div class="flow-detail">STL / OBJ / PLY / GLTF / STEP → trimesh.Trimesh + SHA-256 provenance</div></div><div class="flow-type">ImportResult</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">trimesh.Trimesh  (N faces, M vertices)</div></div>
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">🔷</div><div><div class="flow-label">Mesh Simplification (Stage 3)</div><div class="flow-detail">QEM / Voxel / Vertex-cluster → target_ratio=0.15 → Hausdorff error mm</div></div><div class="flow-type">SimplificationResult</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">simplified trimesh.Trimesh  (15% of original faces)</div></div>
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">🗺️</div><div><div class="flow-label">Depth-Map Synthesis (Stage 4)</div><div class="flow-detail">extract_outer_shell → ray-cast with K matrix → float32 depth image</div></div><div class="flow-type">DepthMap</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">depth_m [H×W float32] · point_cloud [N×3]</div></div>
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">📐</div><div><div class="flow-label">Geometric Verification (Stage 5)</div><div class="flow-detail">11 deterministic rules → PASS / WARN / FAIL per rule → overall score</div></div><div class="flow-type">VerificationReport</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">rule_results · overall_score · verdict</div></div>
+    <div class="flow-row"><div class="flow-box"><div class="flow-icon">🤖</div><div><div class="flow-label">LLM Standards Audit (Stage 6)</div><div class="flow-detail">All data → Claude prompt → JSON findings with IEC/ISO clause refs</div></div><div class="flow-type">AuditReport</div></div></div>
+    <div class="flow-connector"><div class="flow-arrow-label">COMPLIANT / NON_COMPLIANT / NEEDS_REVIEW + confidence</div></div>
+    <div class="flow-row"><div class="flow-box" style="border-color:#10b981;background:#0d1f16;"><div class="flow-icon">📊</div><div><div class="flow-label">Final Output</div><div class="flow-detail">Rich console tables · depth_colormap.png · depth_raw.png · PipelineResult</div></div><div class="flow-type" style="color:#10b981;">PipelineResult</div></div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════ TAB 3: TECH STACK ══════════════════════ -->
+<div id="tab-tech" class="view">
+  <div class="tech-grid">
+    <div class="tech-card">
+      <h3>3D / Geometry</h3>
+      <div class="tech-item"><div class="tech-icon">🔺</div><div><div class="tech-name">trimesh</div><div class="tech-role">Mesh I/O, QEM decimation, ray-casting</div></div></div>
+      <div class="tech-item"><div class="tech-icon">☁️</div><div><div class="tech-name">open3d</div><div class="tech-role">Voxel remesh, vertex cluster, normals</div></div></div>
+      <div class="tech-item"><div class="tech-icon">📐</div><div><div class="tech-name">scipy.spatial</div><div class="tech-role">ConvexHull, cKDTree (Hausdorff distance)</div></div></div>
+    </div>
+    <div class="tech-card">
+      <h3>CAD Import</h3>
+      <div class="tech-item"><div class="tech-icon">📄</div><div><div class="tech-name">trimesh[easy]</div><div class="tech-role">STL, OBJ, PLY, GLTF, OFF, 3MF, DAE</div></div></div>
+      <div class="tech-item"><div class="tech-icon">⚙️</div><div><div class="tech-name">pythonocc-core</div><div class="tech-role">STEP / STP import (optional dependency)</div></div></div>
+    </div>
+    <div class="tech-card">
+      <h3>AI / Validation</h3>
+      <div class="tech-item"><div class="tech-icon">🤖</div><div><div class="tech-name">anthropic SDK</div><div class="tech-role">Claude claude-sonnet-4-6 LLM audit</div></div></div>
+      <div class="tech-item"><div class="tech-icon">✅</div><div><div class="tech-name">pydantic v2</div><div class="tech-role">Sensor config validation models</div></div></div>
+    </div>
+    <div class="tech-card">
+      <h3>Numerics & Imaging</h3>
+      <div class="tech-item"><div class="tech-icon">🔢</div><div><div class="tech-name">numpy</div><div class="tech-role">Ray grids, K matrix, depth arrays</div></div></div>
+      <div class="tech-item"><div class="tech-icon">🖼️</div><div><div class="tech-name">Pillow</div><div class="tech-role">16-bit PNG depth export</div></div></div>
+      <div class="tech-item"><div class="tech-icon">📊</div><div><div class="tech-name">matplotlib</div><div class="tech-role">False-colour depth colormap (plasma)</div></div></div>
+    </div>
+    <div class="tech-card">
+      <h3>CLI & Display</h3>
+      <div class="tech-item"><div class="tech-icon">🖥️</div><div><div class="tech-name">click</div><div class="tech-role">tof-pipeline CLI entry point</div></div></div>
+      <div class="tech-item"><div class="tech-icon">✨</div><div><div class="tech-name">rich</div><div class="tech-role">Console tables, rule reports</div></div></div>
+      <div class="tech-item"><div class="tech-icon">⏳</div><div><div class="tech-name">tqdm</div><div class="tech-role">Progress bars for long operations</div></div></div>
+    </div>
+    <div class="tech-card">
+      <h3>Testing & CI</h3>
+      <div class="tech-item"><div class="tech-icon">🧪</div><div><div class="tech-name">pytest + cov</div><div class="tech-role">40+ tests, coverage report</div></div></div>
+      <div class="tech-item"><div class="tech-icon">🔍</div><div><div class="tech-name">ruff</div><div class="tech-role">Python linter (PEP8 + fast)</div></div></div>
+      <div class="tech-item"><div class="tech-icon">⚡</div><div><div class="tech-name">GitHub Actions</div><div class="tech-role">CI: lint + test py3.10–3.12 + build</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ TAB 4: STANDARDS ══════════════════════ -->
+<div id="tab-standards" class="view">
+  <div class="std-grid">
+    <div class="std-card">
+      <h3>IEC 61496-1 / -2</h3>
+      <div class="std-scope">Non-contact safety devices (ESPE) · Active opto-electronic protective devices</div>
+      <div class="std-rule"><span class="dot dot-pass"></span><span class="std-rule-id">TOF-002</span><span class="std-rule-desc">Depth coverage ≥ 60% (§5.4.3)</span></div>
+      <div class="std-rule"><span class="dot dot-warn"></span><span class="std-rule-id">TOF-001</span><span class="std-rule-desc">Surface roughness / multi-path risk (§5.4)</span></div>
+      <div class="std-rule"><span class="dot dot-warn"></span><span class="std-rule-id">DIM-003</span><span class="std-rule-desc">Dominant planar region &lt; 80% (Ann. B)</span></div>
+    </div>
+    <div class="std-card">
+      <h3>ISO 13855</h3>
+      <div class="std-scope">Positioning of safeguards w.r.t. approach speeds</div>
+      <div class="std-rule"><span class="dot dot-pass"></span><span class="std-rule-id">TOF-003</span><span class="std-rule-desc">Depth within sensor valid range (§4)</span></div>
+      <div class="std-rule"><span class="dot dot-llm"></span><span class="std-rule-id">LLM</span><span class="std-rule-desc">Min stopping distance: S = K×T + C</span></div>
+    </div>
+    <div class="std-card">
+      <h3>IEC 62061 / IEC 61508</h3>
+      <div class="std-scope">Functional safety of machinery control systems · Generic SIL 1–4 framework</div>
+      <div class="std-rule"><span class="dot dot-llm"></span><span class="std-rule-id">LLM</span><span class="std-rule-desc">SILCL achievability via hardware fault tolerance</span></div>
+      <div class="std-rule"><span class="dot dot-llm"></span><span class="std-rule-id">LLM</span><span class="std-rule-desc">SIL 1–4 assignment for sensor in safety loop</span></div>
+    </div>
+    <div class="std-card">
+      <h3>ISO 26262 / ASME Y14.5</h3>
+      <div class="std-scope">Road vehicles functional safety (ASIL-A to D) · GD&T dimensioning</div>
+      <div class="std-rule"><span class="dot dot-llm"></span><span class="std-rule-id">LLM</span><span class="std-rule-desc">ASIL decomposition · SPFM / LFM thresholds</span></div>
+      <div class="std-rule"><span class="dot dot-pass"></span><span class="std-rule-id">DIM-001</span><span class="std-rule-desc">Bounding-box aspect ratio ≤ 50:1</span></div>
+      <div class="std-rule"><span class="dot dot-pass"></span><span class="std-rule-id">DIM-002</span><span class="std-rule-desc">Convexity ratio mesh vol / hull vol</span></div>
+    </div>
+  </div>
+  <div style="margin-top:14px; display:flex; gap:18px; font-size:11px; color:var(--muted);">
+    <span><span class="dot dot-pass" style="display:inline-block;vertical-align:middle;margin-right:5px;"></span>Deterministic rule (Stage 5)</span>
+    <span><span class="dot dot-llm"  style="display:inline-block;vertical-align:middle;margin-right:5px;"></span>LLM audit (Stage 6)</span>
+    <span><span class="dot dot-warn" style="display:inline-block;vertical-align:middle;margin-right:5px;"></span>Warn threshold</span>
+  </div>
+</div>
+
+<!-- ══════════════════════ TAB 5: CHALLENGES ══════════════════════ -->
+<div id="tab-challenges" class="view">
+  <div class="chal-grid">
+    <div class="chal-card">
+      <div class="chal-num">Challenge 01</div>
+      <div class="chal-title">STEP import needs 400 MB optional dependency</div>
+      <div class="chal-body"><code>pythonocc-core</code> has no pip wheel on all platforms and is a 400 MB conda package. Including it as a hard dependency would break CI on most runners.</div>
+      <div class="chal-solution"><strong>Solution:</strong> Made it optional — a clean ImportError with install instructions is raised only when a .step file is loaded. All other formats work out-of-the-box.</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 02</div>
+      <div class="chal-title">Ray-casting is slow on dense meshes</div>
+      <div class="chal-body">A 100k-face mesh with a 352×287 render (101k rays) takes ~8 s with trimesh's pure-Python intersector. That's too slow for iterative design workflows.</div>
+      <div class="chal-solution"><strong>Solution:</strong> Stage 3 simplification (default 15% ratio) cuts this to &lt;1 s. Stage 3 is now a mandatory pre-render step rather than optional.</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 03</div>
+      <div class="chal-title">LLM returns JSON wrapped in markdown fences</div>
+      <div class="chal-body">Claude sometimes wraps JSON in ` ```json ``` ` fences despite explicit instructions not to, causing <code>json.loads()</code> to fail with a parse error.</div>
+      <div class="chal-solution"><strong>Solution:</strong> Added a pre-parse strip step in <code>_parse_response()</code> that removes leading/trailing fence lines before calling json.loads().</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 04</div>
+      <div class="chal-title">open3d unavailable on older CI runners</div>
+      <div class="chal-body"><code>open3d ≥ 0.18</code> requires glibc 2.27+. Older Ubuntu-18 CI runners fail to install it, blocking the entire pipeline even if users only need QEM simplification.</div>
+      <div class="chal-solution"><strong>Solution:</strong> open3d is a soft dependency. VOXEL_REMESH and VERTEX_CLUSTER raise ImportError; the default QEM uses only trimesh and works everywhere.</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 05</div>
+      <div class="chal-title">Windows CRLF vs LF in git history</div>
+      <div class="chal-body">All source files were written with LF line endings. On Windows, git auto-converts them to CRLF on checkout, adding noise to every diff and making code review harder.</div>
+      <div class="chal-solution"><strong>Solution:</strong> Documented in README. A <code>.gitattributes</code> file pinning Python files to LF can be added; current setup relies on git's autocrlf setting.</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 06</div>
+      <div class="chal-title">Flat/thin parts trigger false depth-coverage FAIL</div>
+      <div class="chal-body">A flat plate seen edge-on produces &lt;5% pixel coverage — falsely triggering TOF-002 FAIL even though the part itself is fine. The rule was too rigid for non-equidimensional parts.</div>
+      <div class="chal-solution"><strong>Solution:</strong> TOF-002 emits WARN (not FAIL) when DIM-001 shows aspect ratio &gt; 10:1, indicating an edge-on thin part rather than a sensor placement problem.</div>
+    </div>
+    <div class="chal-card">
+      <div class="chal-num">Challenge 07</div>
+      <div class="chal-title">K matrix mismatch at non-native render resolution</div>
+      <div class="chal-body">If the sensor is configured at 640×480 but the user renders at 352×287, the inherited K matrix is wrong — focal lengths are off and depth values are geometrically inconsistent.</div>
+      <div class="chal-solution"><strong>Solution:</strong> <code>DepthMapRenderer.__init__()</code> recomputes fx/fy from the render dimensions and FOV angle, always overriding the sensor's native K matrix.</div>
+    </div>
+    <div class="chal-card" style="border-color:#10b981; background:#0d1f16;">
+      <div class="chal-num" style="color:#10b981;">Final Output</div>
+      <div class="chal-title">What the pipeline produces</div>
+      <div class="chal-body" style="color:#8ecfb5;">
+        <strong style="color:#fff;">Console:</strong> Rich tables for all 6 stages, rule-by-rule PASS/WARN/FAIL scores<br><br>
+        <strong style="color:#fff;">Files:</strong> depth_colormap.png (plasma false-colour) + depth_raw.png (16-bit)<br><br>
+        <strong style="color:#fff;">Object:</strong> PipelineResult with full typed data from every stage<br><br>
+        <strong style="color:#fff;">Verdict:</strong> COMPLIANT / NON_COMPLIANT / NEEDS_REVIEW with clause refs
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ TAB 6: GIT HISTORY ══════════════════════ -->
+<div id="tab-git" class="view">
+  <div class="git-log">
+    <div class="git-commit"><div class="git-sha">a0433d2</div><div class="git-msg"><span class="git-tag tag-docs">docs</span>Final output, challenges, fix badge URL<div class="git-desc">Adds 7 documented challenges + console output example to README</div></div></div>
+    <div class="git-commit"><div class="git-sha">04612b7</div><div class="git-msg"><span class="git-tag tag-test">test/ci</span>pytest suite, sample pipeline, GitHub Actions<div class="git-desc">~40 tests across all milestones · CI on py3.10–3.12 · integration run</div><div class="git-files">tests/conftest.py · test_sensor.py · test_cad.py · test_verification.py · .github/workflows/ci.yml</div></div></div>
+    <div class="git-commit"><div class="git-sha">e829a46</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>6-stage pipeline orchestrator and CLI<div class="git-desc">Pipeline.run() drives all stages · Click CLI: run / config / list-sensors</div><div class="git-files">src/pipeline.py (10 KB) · src/cli.py (5 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">be9130b</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 6 — LLM standards audit<div class="git-desc">Claude audit · IEC 61496/62061/ISO 26262/61508 · structured JSON findings</div><div class="git-files">src/verification/llm_audit.py (10 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">e5c0d7e</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 5 — geometric verification<div class="git-desc">11 deterministic rules · PASS/WARN/FAIL · 0–1 score · graceful exception handling</div><div class="git-files">src/verification/geometric.py (13 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">4d6cd27</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 4 — depth-map synthesis<div class="git-desc">Shell extraction · ray-cast with K matrix · float32 PNG export</div><div class="git-files">src/cad/depth_map.py (11 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">daf6f9c</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 3 — mesh simplification<div class="git-desc">QEM / Voxel / Vertex-cluster · Hausdorff distance error metric</div><div class="git-files">src/cad/simplifier.py (9 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">5b58690</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 2 — CAD import interface<div class="git-desc">8 formats · mm→m auto-scale · SHA-256 provenance · normal repair</div><div class="git-files">src/cad/importer.py (9 KB)</div></div></div>
+    <div class="git-commit"><div class="git-sha">e9821ce</div><div class="git-msg"><span class="git-tag tag-feat">feat</span>Milestone 1 — ToF sensor configuration<div class="git-desc">6 real sensors · Pydantic validation · K matrix · unambiguous range formula</div><div class="git-files">src/sensor/sensor_models.py · src/sensor/tof_config.py</div></div></div>
+    <div class="git-commit"><div class="git-sha">3735860</div><div class="git-msg"><span class="git-tag tag-chore">chore</span>Initial project scaffold<div class="git-files">.gitignore · pyproject.toml · requirements.txt · README.md</div></div></div>
+  </div>
+</div>
+
+<script>
+const stages = [
+  {
+    title: "Stage 1 — Sensor Configuration",
+    sub: "src/sensor/sensor_models.py  ·  src/sensor/tof_config.py",
+    task: "Familiarise with 3D ToF sensor configuration process",
+    left: ["6 real commercial sensors in catalog","Sony IMX556 — 640×480, automotive, ISO 26262 ASIL-B","TI OPT8320 — 80×60, industrial, IEC 61508 SIL-2","Infineon MLX75027 — 640×480, ASIL-C, 0.1–15 m","PMD Flexx2 — 352×287, robotics, ISO 13855","STM VL53L5CX — 8×8, consumer, 0.02–4 m","Azure Kinect — 1024×1024, 0.25–5.46 m"],
+    right: ["Pydantic model validates FPS, range, ROI vs hardware","Computes camera intrinsics matrix K (3×3)","Unambiguous range = c / (2 × f_mod)","Beat-frequency range for dual-frequency mode","Depth noise model: accuracy × range²","HDR timing overhead: fps / n_exposures"],
+    stds: [],
+    output: "ConfigurationResult (K, fps, range, noise)"
+  },
+  {
+    title: "Stage 2 — CAD Import Interface",
+    sub: "src/cad/importer.py",
+    task: "Integrate an import interface for CAD data",
+    left: ["STL (binary + ASCII) — most common mechanical format","OBJ, PLY, GLTF/GLB — game/scan formats","OFF, 3MF, DAE — engineering exports","STEP / STP via pythonocc-core (optional)","All formats normalised to trimesh.Trimesh","Bounding-box heuristic: auto-detect mm → m"],
+    right: ["Merges duplicate vertices (5-decimal precision)","Repairs face normals and winding direction","SHA-256 hash of original file for traceability","Records: vertex/face count, watertight flag","Surface area, volume (if closed), bounding box","Import time measured in seconds"],
+    stds: ["ISO 10303 AP242"],
+    output: "ImportResult (mesh, sha256, stats)"
+  },
+  {
+    title: "Stage 3 — Mesh Simplification",
+    sub: "src/cad/simplifier.py",
+    task: "Reduce the complexity of CAD models for further processing",
+    left: ["QEM (Quadric Error Metric) via trimesh — best fidelity","Voxel Remesh via open3d — uniform, organic shapes","Vertex Clustering via open3d — fastest, large scenes","Configure by: face count, ratio, or max edge length","Default: target_ratio=0.15 → keep 15% of faces"],
+    right: ["Hausdorff distance (opt.): shape error in mm","Reports reduction %: e.g. 12,846 → 1,926 (85%)","Converts open3d mesh back to trimesh for pipeline","Reduces ray-cast time from ~8 s to &lt;1 s","SimplificationResult stores both meshes for diff"],
+    stds: [],
+    output: "SimplificationResult (original + simplified mesh)"
+  },
+  {
+    title: "Stage 4 — Depth-Map Synthesis",
+    sub: "src/cad/depth_map.py",
+    task: "Optimise outer model shells and transform into depth maps",
+    left: ["extract_outer_shell(): largest connected component","Watertight mesh → fixes normal orientation","Open mesh → blends convex hull + original surface","One ray fired per pixel using K matrix from Stage 1","Closest hit per pixel kept (handles occlusion)"],
+    right: ["Output: float32 depth image [H×W] in metres","Invalid/sky pixels = 0.0 (no intersection)","Back-projects valid pixels to [N×3] point cloud","Exports 16-bit grayscale PNG (depth_raw.png)","Exports false-colour plasma colormap PNG","Default camera pose: 80% of max range in front"],
+    stds: ["IEC 61496-2 Ann. B"],
+    output: "DepthMap (depth_m, point_cloud, K, pose)"
+  },
+  {
+    title: "Stage 5 — Geometric Verification",
+    sub: "src/verification/geometric.py",
+    task: "Implement a rule-based verification routine based on deterministic geometry analyses",
+    left: ["MESH-001: Watertight (closed shell) check","MESH-002: Face winding consistency","MESH-003: Degenerate faces &lt; 5%","MESH-004: Self-intersection detection","MESH-005: Normals point outward (&gt;90%)","DIM-001: Bounding-box aspect ratio ≤ 50:1"],
+    right: ["DIM-002: Convexity ratio (mesh vol / hull vol)","DIM-003: Dominant plane &lt; 80% of surface","TOF-001: Surface roughness (normal std dev)","TOF-002: Depth coverage ≥ 60% (IEC 61496-2)","TOF-003: Depth within sensor range (ISO 13855)","Each rule: PASS/WARN/FAIL + 0–1 score"],
+    stds: ["IEC 61496-2", "ASME Y14.5", "ISO 13855"],
+    output: "VerificationReport (11 RuleResults, overall_score)"
+  },
+  {
+    title: "Stage 6 — LLM Standards Audit",
+    sub: "src/verification/llm_audit.py",
+    task: "Extend verification to include an LLM-based audit taking into account relevant standards",
+    left: ["Serialises all Stage 1–5 data into structured JSON","Sends prompt to Claude (claude-sonnet-4-6)","Standards checked: IEC 61496-1/2, IEC 62061","Also checks: ISO 13855, ISO 26262, IEC 61508","Also checks: ASME Y14.5"],
+    right: ["Response parsed: findings with clause references","Severity levels: CRITICAL / MAJOR / MINOR / INFO","Example: 'IEC 61496-2 §5.4.3 — depth 52%'","Strips markdown fences before JSON parsing","NEEDS_REVIEW fallback on malformed JSON","Verdict: COMPLIANT / NON_COMPLIANT / NEEDS_REVIEW"],
+    stds: ["IEC 61496-1","IEC 61496-2","IEC 62061","ISO 13855","ISO 26262","IEC 61508","ASME Y14.5"],
+    output: "AuditReport (findings, verdict, confidence)"
+  }
+];
+
+function selectStage(i) {
+  document.querySelectorAll('.stage').forEach((s,j) => s.classList.toggle('selected', i===j));
+  const s = stages[i];
+  document.getElementById('detail-panel').innerHTML = `
+    <h2>${s.title}</h2>
+    <div class="dp-sub">Task: <em>"${s.task}"</em> &nbsp;·&nbsp; <span class="code-tag">${s.sub}</span></div>
+    <div class="dp-grid">
+      <div class="dp-box"><h3>What it does</h3><ul class="dp-list">${s.left.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+      <div class="dp-box"><h3>How it works</h3><ul class="dp-list">${s.right.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    </div>
+    ${s.stds.length ? `<div style="margin-top:12px">${s.stds.map(x=>`<span class="std-tag">${x}</span>`).join('')}</div>` : ''}
+    <div style="margin-top:10px;font-size:11px;color:var(--muted);">Output → <span class="code-tag">${s.output}</span></div>
+  `;
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelector(`[onclick="showTab('${name}')"]`).classList.add('active');
+  document.getElementById(`tab-${name}`).classList.add('active');
+}
+
+selectStage(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.env
+.venv
+venv/
+env/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Outputs
+results/
+*.png
+*.ply
+*.bin
+
+# Secrets
+.anthropic_key

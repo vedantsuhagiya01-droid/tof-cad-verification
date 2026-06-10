@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "tof-cad-verification"
+version = "0.1.0"
+description = "3D ToF sensor CAD import, depth-map synthesis, and standards-compliant verification pipeline"
+requires-python = ">=3.10"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Vedant" }]
+keywords = ["tof", "lidar", "cad", "depth-map", "verification", "functional-safety"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering",
+    "Programming Language :: Python :: 3.10",
+]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "trimesh[easy]>=4.3",
+    "open3d>=0.18",
+    "Pillow>=10.3",
+    "matplotlib>=3.8",
+    "anthropic>=0.27",
+    "pydantic>=2.7",
+    "click>=8.1",
+    "tqdm>=4.66",
+    "rich>=13.7",
+    "pytest>=8.1",
+    "pytest-cov>=5.0",
+]
+
+[project.optional-dependencies]
+step = ["pythonocc-core>=7.7"]
+dev  = ["ruff", "mypy", "pre-commit"]
+
+[project.scripts]
+tof-pipeline = "tof_cad_verification.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts   = "--tb=short -q"
